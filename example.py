@@ -20,7 +20,7 @@ def main_debug():
         viscosity=0.0001,
         diffusion=0.0004,
         timestep=0.1,
-        starting_dens=0.2
+        starting_dens=[0.2, 0, 0]  # RGB starting density
     )
     sim.add_obstacle(N//5*2, N//2, 10)
     sim.add_obstacle(N//5*3, N//2, 10)
@@ -31,9 +31,9 @@ def main_debug():
     # Set up visualization
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 5))
 
-    # Initial density visualization
-    dens_img = ax1.imshow(np.zeros((display_size, display_size)), cmap='hot', vmin=0, vmax=1, origin='lower')
-    ax1.set_title(f'Density (N+2={display_size}) [DEBUG: WITH BOUNDARIES]')
+    # Initial density visualization (RGB)
+    dens_img = ax1.imshow(np.zeros((display_size, display_size, 3)), vmin=0, vmax=1, origin='lower')
+    ax1.set_title(f'Density RGB (N+2={display_size}) [DEBUG: WITH BOUNDARIES]')
     ax1.axis('off')
 
     # Initial velocity visualization with log scale coloring
@@ -72,8 +72,9 @@ def main_debug():
             for i in range(-5, 6):
                 for j in range(-5, 6):
                     if 0 <= cy + i < N and 0 <= cx + j < N:
-                        sim.add_density(cy + i, cx + j, -100000)
-                        pass
+                        sim.add_density(cy + i, cx + j, 0, -100000)
+                        sim.add_density(cy + i, cx + j, 1, -100000)
+                        sim.add_density(cy + i, cx + j, 2, -100000)
 
             # Add velocity toward center of density source, proportional to one over square of distance
             for i in range(N):
@@ -85,27 +86,38 @@ def main_debug():
                     if force > 5.0:
                         force = 5.0
                     sim.add_velocity(i, j, force * (dy / np.sqrt(dist_sq)), force * (dx / np.sqrt(dist_sq)))
-        
-        cy, cx = N//5, N//5
-        for i in range(-5, 6):
-                for j in range(-5, 6):
-                    if 0 <= cy + i < N and 0 <= cx + j < N:
-                        #sim.add_density(cy + i, cx + j, -10)
-                        pass
 
+        # Add GREEN and BLUE sources at other locations
+        if frame < 200:
+            # GREEN source
+            cy_1, cx_1 = N// 4, N * 3 // 4
+            cy_2, cx_2 = N // 2, N * 8 // 9
+            change_speed = 10
+            source_amount = 80
+            for i in range(-3, 4):
+                for j in range(-3, 4):
+                    if 0 <= cy_1 + i < N and 0 <= cx_1 + j < N:
+                        sim.add_density(cy_1 + i, cx_1 + j, 0, int(source_amount * np.sin(frame / change_speed)))
+                        sim.add_density(cy_1 + i, cx_1 + j, 1, int(source_amount * np.cos(frame / change_speed)))
+                    if 0 <= cy_2 + i < N and 0 <= cx_2 + j < N:
+                        sim.add_density(cy_2 + i, cx_2 + j, 1, int(source_amount * np.sin(frame / change_speed)))
+                        sim.add_density(cy_2 + i, cx_2 + j, 2, int(source_amount * np.cos(frame / change_speed)))
         # Step simulation
         sim.step()
 
         # Get full fields (with boundaries)
-        density = sim.get_density_field_full()
+        density = sim.get_density_field_full()  # Shape: (N+2, N+2, 3)
         velocity = sim.get_velocity_field_full()
 
         if frame % 20 == 0:
             print(f"Frame {frame}")
-            print(f"Sum of density: {np.sum(density)}")
+            print(f"Sum of density R: {np.sum(density[:,:,0])}, G: {np.sum(density[:,:,1])}, B: {np.sum(density[:,:,2])}")
+
+        # Normalize density for RGB display
+        density_rgb = np.clip(density, 0, 1)
 
         # Update visualizations
-        dens_img.set_array(density)
+        dens_img.set_array(density_rgb)
 
         # Subsample velocity field for quiver display (must match initialization!)
         vel_u = velocity[::SUBSAMPLE, ::SUBSAMPLE, 0]

@@ -8,17 +8,21 @@ void FluidSimulation::step() {
     vel_step(u.data(), v.data(), u_source.data(), v_source.data(), visc, dt);
 
     // Apply sources and evolve density
-    dens_step(dens.data(), dens_source.data(), u.data(), v.data(), diff, dt);
+    for (int i = 0; i < 3; ++i) {
+        dens_step(dens_tab[i].data(), dens_tab_source[i].data(), u.data(), v.data(), diff, dt);
+    }
 
     // Clear source arrays for next step
     std::fill(u_source.begin(), u_source.end(), 0.0f);
     std::fill(v_source.begin(), v_source.end(), 0.0f);
-    std::fill(dens_source.begin(), dens_source.end(), 0.0f);
+    for (int i = 0; i < 3; ++i) {
+        std::fill(dens_tab_source[i].begin(), dens_tab_source[i].end(), 0.0f);
+    }
 }
 
-void FluidSimulation::add_density(int x, int y, float amount) {
+void FluidSimulation::add_density(int x, int y, int color, float amount) {
     if (x >= 0 && x < N && y >= 0 && y < N) {
-        dens_source[IX(x+1, y+1)] += amount;
+        dens_tab_source[color][IX(x+1, y+1)] += amount;
     }
 }
 
@@ -30,9 +34,9 @@ void FluidSimulation::add_velocity(int x, int y, float force_x, float force_y) {
     }
 }
 
-float FluidSimulation::get_density(int x, int y) const {
+float FluidSimulation::get_density(int x, int y, int color) const {
     if (x >= 0 && x < N && y >= 0 && y < N) {
-        return dens[IX(x+1, y+1)];
+        return dens_tab[color][IX(x+1, y+1)];
     }
     return 0.0f;
 }
@@ -46,13 +50,15 @@ std::pair<float, float> FluidSimulation::get_velocity(int x, int y) const {
 }
 
 py::array_t<float> FluidSimulation::get_density_field() const {
-    auto result = py::array_t<float>({N, N});
+    auto result = py::array_t<float>({N, N, colors_count});
     auto buf = result.request();
     float* ptr = static_cast<float*>(buf.ptr);
 
     for (int i = 0; i < N; i++) {
         for (int j = 0; j < N; j++) {
-            ptr[i * N + j] = dens[IX(i+1, j+1)];
+            for (int c = 0; c < colors_count; ++c) {
+                ptr[i * N * colors_count + j * colors_count + c] = dens_tab[c][IX(i+1, j+1)];
+            }
         }
     }
 
@@ -77,13 +83,15 @@ py::array_t<float> FluidSimulation::get_velocity_field() const {
 }
 
 py::array_t<float> FluidSimulation::get_density_field_full() const {
-    auto result = py::array_t<float>({N+2, N+2});
+    auto result = py::array_t<float>({N+2, N+2, 3});
     auto buf = result.request();
     float* ptr = static_cast<float*>(buf.ptr);
 
     for (int i = 0; i < N+2; i++) {
         for (int j = 0; j < N+2; j++) {
-            ptr[i * (N+2) + j] = dens[IX(i, j)];
+            for (int c = 0; c < colors_count; ++c) {
+                ptr[i * (N+2) * colors_count + j * colors_count + c] = dens_tab[c][IX(i, j)];
+            }
         }
     }
 
@@ -111,11 +119,13 @@ void FluidSimulation::reset() {
     std::fill(v.begin(), v.end(), 0.0f);
     std::fill(u_prev.begin(), u_prev.end(), 0.0f);
     std::fill(v_prev.begin(), v_prev.end(), 0.0f);
-    std::fill(dens.begin(), dens.end(), 0.0f);
-    std::fill(dens_prev.begin(), dens_prev.end(), 0.0f);
+    for (int c = 0 ; c < colors_count; ++c) {
+        std::fill(dens_tab[c].begin(), dens_tab[c].end(), 0.0f);
+        std::fill(dens_tab_prev[c].begin(), dens_tab_prev[c].end(), 0.0f);
+        std::fill(dens_tab_source[c].begin(), dens_tab_source[c].end(), 0.0f);
+    }
     std::fill(u_source.begin(), u_source.end(), 0.0f);
     std::fill(v_source.begin(), v_source.end(), 0.0f);
-    std::fill(dens_source.begin(), dens_source.end(), 0.0f);
 }
 
 // Add obstacle to the simulation

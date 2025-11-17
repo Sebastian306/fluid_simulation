@@ -26,18 +26,19 @@ class FluidSimulation {
 private:
     int N;  // Grid size (NxN cells)
     int size;  // Total array size (N+2)*(N+2)
+    const int colors_count = 3;
 
     // Velocity field components
     std::vector<float> u, v;        // Current velocity
     std::vector<float> u_prev, v_prev;  // Previous velocity (work buffers)
 
     // Density field
-    std::vector<float> dens;        // Current density
-    std::vector<float> dens_prev;   // Previous density (work buffer)
+    std::vector<std::vector<float>> dens_tab;        // Current density
+    std::vector<std::vector<float>> dens_tab_prev;   // Previous density (work buffer)
 
     // Source arrays
     std::vector<float> u_source, v_source;   // Velocity sources/forces
-    std::vector<float> dens_source;          // Density sources
+    std::vector<std::vector<float>> dens_tab_source;          // Density sources
 
     // Arrays of obstacles
     std::vector<Obstacle> obstacles;
@@ -67,19 +68,19 @@ private:
     void refresh_obstacle_params();
 
 public:
-    FluidSimulation(int grid_size, float viscosity, float diffusion, float timestep, float starting_dens);
+    FluidSimulation(int grid_size, float viscosity, float diffusion, float timestep, std::vector<float> starting_dens);
 
     // Single simulation step
     void step();
 
     // Add density source
-    void add_density(int x, int y, float amount);
+    void add_density(int x, int y, int color, float amount);
 
     // Add velocity force
     void add_velocity(int x, int y, float force_x, float force_y);
 
     // Get density at grid position
-    float get_density(int x, int y) const;
+    float get_density(int x, int y, int color) const;
 
     // Add obstacle
     void add_obstacle(float x, float y, float radius);

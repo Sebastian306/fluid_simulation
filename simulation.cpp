@@ -4,7 +4,7 @@
 #include <iostream>
 
 // Constructor
-FluidSimulation::FluidSimulation(int grid_size, float viscosity, float diffusion, float timestep, float starting_dens)
+FluidSimulation::FluidSimulation(int grid_size, float viscosity, float diffusion, float timestep, std::vector<float> starting_dens)
     : N(grid_size), visc(viscosity), diff(diffusion), dt(timestep) {
 
     size = (N + 2) * (N + 2);
@@ -14,13 +14,18 @@ FluidSimulation::FluidSimulation(int grid_size, float viscosity, float diffusion
     v.resize(size, 0.0f);
     u_prev.resize(size, 0.0f);
     v_prev.resize(size, 0.0f);
-    dens.resize(size, starting_dens);
-    dens_prev.resize(size, starting_dens);
+    for (int c = 0; c < colors_count; ++c) {
+        dens_tab.push_back(std::vector<float>());
+        dens_tab_prev.push_back(std::vector<float>());
+        dens_tab_source.push_back(std::vector<float>());
+        dens_tab[c].resize(size, starting_dens[c]);
+        dens_tab_prev[c].resize(size, starting_dens[c]);
+        dens_tab_source[c].resize(size, 0.0f);
+    }
 
     // Allocate source arrays
     u_source.resize(size, 0.0f);
     v_source.resize(size, 0.0f);
-    dens_source.resize(size, 0.0f);
 
     // Allocate obstacle parameter arrays
     is_obstacle.resize(size, false);
@@ -40,27 +45,30 @@ void FluidSimulation::refresh_obstacle_params() {
     for(int i = 0; i < N + 2; ++i){
         // Bottom boundary (j=0)
         is_obstacle[IX(i, 0)] = true;
-        dens[IX(i, 0)] = 0;
-        dens_prev[IX(i, 0)] = 0;
         v_ref_ind[IX(i, 0)] = IX(i, 1);
 
         // Top boundary (j=N+1)
         is_obstacle[IX(i, N + 1)] = true;
-        dens[IX(i, N + 1)] = 0;
-        dens_prev[IX(i, N + 1)] = 0;
         v_ref_ind[IX(i, N + 1)] = IX(i, N);
 
         // Left boundary (i=0)
         is_obstacle[IX(0, i)] = true;
-        dens[IX(0, i)] = 0;
-        dens_prev[IX(0, i)] = 0;
         u_ref_ind[IX(0, i)] = IX(1, i);
 
         // Right boundary (i=N+1)
         is_obstacle[IX(N + 1, i)] = true;
-        dens[IX(N + 1, i)] = 0;
-        dens_prev[IX(N + 1, i)] = 0;
         u_ref_ind[IX(N + 1, i)] = IX(N, i);
+
+        for (int c = 0; c < colors_count; ++c) {
+            dens_tab[c][IX(i, 0)] = 0;
+            dens_tab_prev[c][IX(i, 0)] = 0;
+            dens_tab[c][IX(i, N + 1)] = 0;
+            dens_tab_prev[c][IX(i, N + 1)] = 0;
+            dens_tab[c][IX(0, i)] = 0;
+            dens_tab_prev[c][IX(0, i)] = 0;
+            dens_tab[c][IX(N + 1, i)] = 0;
+            dens_tab_prev[c][IX(N + 1, i)] = 0;
+        }
     }
 }
 
@@ -301,8 +309,10 @@ void FluidSimulation::init_obstacle_params() {
             if (is_solid[IX(i, j)]) {
                 int idx = IX(i, j);
                 is_obstacle[idx] = true;
-                dens[idx] = 0;
-                dens_prev[idx] = 0;
+                for (int c = 0; c < colors_count; ++c) {
+                    dens_tab[c][idx] = 0;
+                    dens_tab_prev[c][idx] = 0;
+                }
 
                 // Find reference indices for u and v
                 if (!is_solid[IX(i-1, j)]) {
